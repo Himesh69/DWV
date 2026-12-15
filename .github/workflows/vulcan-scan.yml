@@ -70,11 +70,12 @@ jobs:
             -e ANTHROPIC_API_KEY="${ANTHROPIC_API_KEY}"
             -e OPENAI_API_KEY="${OPENAI_API_KEY}"
             -e OPENAI_BASE_URL="${OPENAI_BASE_URL}"
-            -e LLM_PROVIDER="${{ github.event.inputs.llm-provider || 'anthropic' }}"
+            -e LLM_PROVIDER="${{ github.event.inputs.llm-provider || 'openai' }}"
             himesh723/vulcan:ddb1346
             scan /workspace
             --output /output
             --format json,md,html
+            --config /workspace/vulcan.yaml
           )
           
           # Add LLM provider specific args
