@@ -74,7 +74,6 @@ jobs:
             himesh723/vulcan:ddb1346
             scan /workspace
             --output /output
-            --format json,md,html
             --config /workspace/vulcan.yaml
           )
           
