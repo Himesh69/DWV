@@ -1,13 +1,6 @@
-# VULCAN Configuration for DWV Repository - Minimal valid config
+# VULCAN Configuration for DWV Repository - Only llm section is valid
 
 llm:
   provider: openai
   model: "nvidia/nemotron-3-ultra-550b-a55b:free"
   max_calls: 25
-
-trivy:
-  severity: [HIGH, CRITICAL]
-
-sonar:
-  project_key: ${SONAR_PROJECT_KEY}
-  organization: ${SONAR_ORGANIZATION}
