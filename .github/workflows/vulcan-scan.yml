@@ -63,7 +63,7 @@ jobs:
           DOCKER_ARGS=(
             --rm
             -v "${{ github.workspace }}:/workspace:ro"
-            -v "${{ github.workspace }}/vulcan-output:/output"
+            -v "${{ github.workspace }}/vulcan-output:/workspace/vulcan-output"
             -e SONAR_TOKEN="${SONAR_TOKEN}"
             -e SONAR_PROJECT_KEY="${SONAR_PROJECT_KEY}"
             -e SONAR_ORGANIZATION="${SONAR_ORGANIZATION}"
@@ -73,7 +73,7 @@ jobs:
             -e LLM_PROVIDER="${{ github.event.inputs.llm-provider || 'openai' }}"
             himesh723/vulcan:ddb1346
             scan /workspace
-            --output /output
+            --output /workspace/vulcan-output
             --config /workspace/vulcan.yaml
           )
           
