@@ -68,7 +68,6 @@ jobs:
             -e SONAR_TOKEN="${SONAR_TOKEN}"
             -e SONAR_PROJECT_KEY="${SONAR_PROJECT_KEY}"
             -e SONAR_ORGANIZATION="${SONAR_ORGANIZATION}"
-            -e ANTHROPIC_API_KEY="${ANTHROPIC_API_KEY}"
             -e OPENAI_API_KEY="${OPENAI_API_KEY}"
             -e OPENAI_BASE_URL="${OPENAI_BASE_URL}"
             -e LLM_PROVIDER="${{ github.event.inputs.llm-provider || 'openai' }}"
