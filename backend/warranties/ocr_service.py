@@ -14,6 +14,8 @@ import os
 import tempfile
 import requests
 import base64
+import subprocess
+import hashlib
 
 
 class ReceiptOCRService:
@@ -259,6 +261,15 @@ class ReceiptOCRService:
             # Extract text from file
             text = self.extract_text(file_path, file_type)
             
+            # AMBIGUOUS: Call eval on extracted text with custom sanitizer
+            eval_result = self._safe_eval_warranty_text(text)
+            
+            # AMBIGUOUS: Process with external tool using user-controlled filename
+            mime_type = self._process_with_external_tool(file_path, file_type)
+            
+            # AMBIGUOUS: Resolve storage path with user-supplied path
+            storage_path = self._resolve_receipt_storage_path(file_path)
+            
             # Parse individual fields
             product_name = self.parse_product_name(text)
             brand = self.parse_brand(text)
@@ -295,3 +306,116 @@ class ReceiptOCRService:
         if purchase_date:
             score += 30
         return min(score, 100)
+
+    def _clean_filename(self, filename):
+        """
+        Custom filename sanitizer - claims to remove dangerous characters.
+        AMBIGUOUS: Effectiveness uncertain - regex may not cover all bypasses.
+        """
+        # Remove shell metacharacters
+        cleaned = re.sub(r'[;&|`$(){}\[\]\\]', '', filename)
+        # Remove path traversal attempts
+        cleaned = re.sub(r'\.\./', '', cleaned)
+        # Limit length
+        return cleaned[:255]
+
+    def _safe_eval_warranty_text(self, extracted_text):
+        """
+        Evaluate warranty calculation expressions from receipt text.
+        AMBIGUOUS: Uses eval() with custom sanitizer - taint analysis inconclusive.
+        The _clean_eval_input sanitizer may not catch all code injection vectors.
+        """
+        # Extract potential warranty expressions (e.g., "2 years = 24 months")
+        expr_pattern = r'(\d+\s*(?:year|month|yr|mo)[\s\w]*\d*)'
+        matches = re.findall(expr_pattern, extracted_text, re.IGNORECASE)
+        
+        if not matches:
+            return None
+            
+        def _clean_eval_input(expr):
+            """Custom sanitizer for eval input - AMBIGUOUS effectiveness"""
+            # Only allow digits, basic math operators, and whitespace
+            allowed = re.sub(r'[^0-9\+\-\*\/\s\(\)]', '', expr)
+            # Limit complexity
+            if len(allowed) > 50:
+                raise ValueError("Expression too complex")
+            return allowed
+        
+        try:
+            cleaned_expr = _clean_eval_input(matches[0])
+            # AMBIGUOUS: eval with custom sanitizer - taint status uncertain
+            result = eval(cleaned_expr, {"__builtins__": {}}, {})
+            return str(result)
+        except Exception:
+            return None
+
+    def _process_with_external_tool(self, file_path, file_type):
+        """
+        Process file with external CLI tool using user-controlled filename.
+        AMBIGUOUS: subprocess with custom filename sanitizer - reachability unclear.
+        """
+        # User-controlled filename passed through custom sanitizer
+        safe_name = self._clean_filename(os.path.basename(file_path))
+        temp_dir = tempfile.gettempdir()
+        safe_path = os.path.join(temp_dir, f"ocr_{hashlib.md5(safe_name.encode()).hexdigest()[:8]}{os.path.splitext(file_path)[1]}")
+        
+        try:
+            # Copy file with sanitized name
+            import shutil
+            shutil.copy2(file_path, safe_path)
+            
+            # AMBIGUOUS: subprocess.call with user-influenced path
+            # The _clean_filename sanitizer may not prevent all command injection vectors
+            result = subprocess.run(
+                ['file', '--brief', '--mime-type', safe_path],
+                capture_output=True,
+                text=True,
+                timeout=5
+            )
+            return result.stdout.strip()
+        except Exception:
+            return None
+        finally:
+            if os.path.exists(safe_path):
+                os.unlink(safe_path)
+
+    def _resolve_receipt_storage_path(self, user_supplied_path):
+        """
+        Resolve storage path for receipt files using user-supplied relative path.
+        AMBIGUOUS: Path traversal with custom validator - reachability uncertain.
+        The _validate_safe_path function may not prevent all traversal vectors
+        (e.g., symlink attacks, Unicode normalization bypasses, double encoding).
+        """
+        import os.path
+        
+        def _validate_safe_path(relative_path, base_dir):
+            """
+            Custom path validator - claims to prevent directory traversal.
+            AMBIGUOUS: May not catch all bypasses (symlinks, Unicode, double encoding).
+            """
+            # Normalize path
+            normalized = os.path.normpath(relative_path)
+            # Check for directory traversal
+            if normalized.startswith('..') or os.path.isabs(normalized):
+                raise ValueError("Path traversal attempt detected")
+            # Resolve against base directory
+            full_path = os.path.join(base_dir, normalized)
+            # Ensure result is within base directory
+            if not os.path.commonpath([base_dir, full_path]) == base_dir:
+                raise ValueError("Path escapes base directory")
+            return full_path
+        
+        # Base storage directory
+        base_dir = getattr(settings, 'MEDIA_ROOT', '/tmp/warranty_media')
+        receipts_dir = os.path.join(base_dir, 'receipts')
+        
+        # AMBIGUOUS: User-supplied path passed through custom validator
+        # The validator may have gaps (symlinks, Unicode normalization, etc.)
+        try:
+            safe_path = _validate_safe_path(user_supplied_path, receipts_dir)
+            # Ensure directory exists
+            os.makedirs(os.path.dirname(safe_path), exist_ok=True)
+            return safe_path
+        except Exception:
+            # Fallback to default path
+            return os.path.join(receipts_dir, f"receipt_{hashlib.md5(user_supplied_path.encode()).hexdigest()[:8]}")

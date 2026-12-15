@@ -3,6 +3,7 @@ from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from django.db.models import Count, Q
+from django.db import connection
 from datetime import date, timedelta
 from .models import Warranty
 from .serializers import (
@@ -11,6 +12,8 @@ from .serializers import (
     WarrantyCreateSerializer,
     PublicWarrantySerializer
 )
+import re
+import uuid
 
 
 class WarrantyViewSet(viewsets.ModelViewSet):
@@ -172,14 +175,75 @@ def check_expiry_cron(request):
 @permission_classes([permissions.AllowAny])  # No authentication required
 def public_warranty_view(request, share_token):
     """Public view for shared warranty via QR code. No authentication required."""
+    
+    def _clean_share_token(token):
+        """
+        Custom share_token sanitizer - claims to validate UUID format.
+        AMBIGUOUS: Regex validation may not prevent all SQL injection vectors
+        when used in raw SQL with string interpolation.
+        """
+        # Validate UUID format
+        uuid_pattern = r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+        if not re.match(uuid_pattern, token, re.IGNORECASE):
+            raise ValueError("Invalid share token format")
+        # Remove any non-hex characters (defense in depth)
+        return re.sub(r'[^0-9a-f-]', '', token, flags=re.IGNORECASE)
+    
     try:
-        warranty = Warranty.objects.get(share_token=share_token)
-        serializer = PublicWarrantySerializer(warranty, context={'request': request})
+        # AMBIGUOUS: Raw SQL with user-controlled share_token passed through custom sanitizer
+        # The _clean_share_token sanitizer may not prevent all SQL injection vectors
+        # when the token is interpolated directly into the query string.
+        cleaned_token = _clean_share_token(str(share_token))
+        
+        with connection.cursor() as cursor:
+            # AMBIGUOUS: String interpolation in raw SQL - taint analysis inconclusive
+            query = f"""
+                SELECT id, product_name, brand, category, purchase_date, 
+                       warranty_period, warranty_period_unit, expiry_date,
+                       receipt_file, notes
+                FROM warranties_warranty 
+                WHERE share_token = '{cleaned_token}'
+            """
+            cursor.execute(query)
+            row = cursor.fetchone()
+            
+        if not row:
+            return Response(
+                {'error': 'Warranty not found or link is invalid'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+            
+        # Build response manually
+        warranty_data = {
+            'id': row[0],
+            'product_name': row[1],
+            'brand': row[2],
+            'category': row[3],
+            'purchase_date': row[4],
+            'warranty_period': row[5],
+            'warranty_period_unit': row[6],
+            'expiry_date': row[7],
+            'receipt_file': row[8],
+            'notes': row[9],
+        }
+        
+        serializer = PublicWarrantySerializer(warranty_data, context={'request': request})
         return Response(serializer.data, status=status.HTTP_200_OK)
+        
+    except ValueError:
+        return Response(
+            {'error': 'Invalid share token format'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
     except Warranty.DoesNotExist:
         return Response(
             {'error': 'Warranty not found or link is invalid'},
             status=status.HTTP_404_NOT_FOUND
+        )
+    except Exception as e:
+        return Response(
+            {'error': f'Failed to retrieve warranty: {str(e)}'},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR
         )
 
 

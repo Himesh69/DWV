@@ -1,0 +1,10 @@
+/home/himesh/DWV/frontend/index.html
+/home/himesh/DWV/vulcan-repo/README.md
+/home/himesh/DWV/vulcan-repo/TRACKER.md
+/home/himesh/DWV/vulcan-repo/VULCAN_PRD.md
+/home/himesh/DWV/vulcan-repo/demo-repo/requirements.txt
+/home/himesh/DWV/vulcan-repo/demo-repo/static/README.md
+/home/himesh/DWV/vulcan-repo/docs/ARCHITECTURE.md
+/home/himesh/DWV/vulcan-repo/docs/CONFIG.md
+/home/himesh/DWV/vulcan-repo/docs/DECISIONS.md
+/home/himesh/DWV/vulcan-repo/docs/designs/vulcan-security-pipeline.md

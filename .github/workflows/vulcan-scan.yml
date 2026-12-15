@@ -1,0 +1,156 @@
+name: VULCAN Security Scan
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      llm-provider:
+        description: 'LLM provider for ambiguous findings (anthropic, ollama, openai)'
+        required: false
+        default: 'anthropic'
+        type: choice
+        options: [anthropic, ollama, openai]
+
+permissions:
+  contents: read
+  security-events: write  # for SARIF upload
+  actions: read
+
+jobs:
+  vulcan-scan:
+    name: VULCAN Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # needed for SonarCloud analysis
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Pull VULCAN Docker image
+        run: |
+          docker pull himesh723/vulcan:ddb1346
+
+      - name: Run VULCAN Scan
+        id: vulcan
+        env:
+          # SonarCloud (required for SAST)
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_PROJECT_KEY: ${{ secrets.SONAR_PROJECT_KEY }}
+          SONAR_ORGANIZATION: ${{ secrets.SONAR_ORGANIZATION }}
+          
+          # LLM Provider (for ambiguous findings)
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          
+          # EPSS API (optional, for exploit probability)
+          # No auth needed for public EPSS API
+          
+          # Output directory
+          VULCAN_OUTPUT_DIR: /workspace/vulcan-output
+        run: |
+          mkdir -p vulcan-output
+          
+          # Build docker run command with available secrets
+          DOCKER_ARGS=(
+            --rm
+            -v "${{ github.workspace }}:/workspace:ro"
+            -v "${{ github.workspace }}/vulcan-output:/output"
+            -e SONAR_TOKEN="${SONAR_TOKEN}"
+            -e SONAR_PROJECT_KEY="${SONAR_PROJECT_KEY}"
+            -e SONAR_ORGANIZATION="${SONAR_ORGANIZATION}"
+            -e ANTHROPIC_API_KEY="${ANTHROPIC_API_KEY}"
+            -e OPENAI_API_KEY="${OPENAI_API_KEY}"
+            -e LLM_PROVIDER="${{ github.event.inputs.llm-provider || 'anthropic' }}"
+            himesh723/vulcan:ddb1346
+            scan /workspace
+            --output /output
+            --format json,md,html
+          )
+          
+          # Add LLM provider specific args
+          if [ "${{ github.event.inputs.llm-provider || 'anthropic' }}" = "ollama" ]; then
+            DOCKER_ARGS+=(--llm-provider ollama --ollama-host http://host.docker.internal:11434)
+          fi
+          
+          docker run "${DOCKER_ARGS[@]}" || VULCAN_EXIT=$?
+          
+          # VULCAN exit codes: 0=success, 1=gate failed, 2=config error, 3=scanners failed, 4=output error, 5=internal
+          if [ -n "${VULCAN_EXIT}" ] && [ "${VULCAN_EXIT}" != "0" ] && [ "${VULCAN_EXIT}" != "1" ]; then
+            echo "VULCAN failed with exit code ${VULCAN_EXIT}"
+            exit ${VULCAN_EXIT}
+          fi
+
+      - name: Upload VULCAN Reports
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vulcan-reports
+          path: vulcan-output/
+          retention-days: 30
+
+      - name: Upload SARIF to GitHub Security
+        uses: github/codeql-action/upload-sarif@v3
+        if: always() && hashFiles('vulcan-output/report.sarif') != ''
+        with:
+          sarif_file: vulcan-output/report.sarif
+          category: vulcan
+
+      - name: Comment PR with Summary
+        if: github.event_name == 'pull_request' && always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const path = require('path');
+            
+            const reportDir = 'vulcan-output';
+            const mdReport = path.join(reportDir, 'report.md');
+            const jsonReport = path.join(reportDir, 'report.json');
+            
+            let comment = '## 🔒 VULCAN Security Scan Results\n\n';
+            
+            if (fs.existsSync(mdReport)) {
+              const md = fs.readFileSync(mdReport, 'utf8');
+              // Extract summary section
+              const summaryMatch = md.match(/## Summary\n([\s\S]*?)(?=\n## |\n$)/);
+              if (summaryMatch) {
+                comment += summaryMatch[0] + '\n\n';
+              }
+            }
+            
+            if (fs.existsSync(jsonReport)) {
+              const json = JSON.parse(fs.readFileSync(jsonReport, 'utf8'));
+              const findings = json.findings || [];
+              const byTier = {};
+              findings.forEach(f => {
+                byTier[f.tier] = (byTier[f.tier] || 0) + 1;
+              });
+              
+              comment += '### Findings by Tier\n';
+              comment += '| Tier | Count |\n|------|-------|\n';
+              ['P1', 'P2', 'P3', 'P4'].forEach(tier => {
+                comment += `| ${tier} | ${byTier[tier] || 0} |\n`;
+              });
+              
+              const llmCalls = json.llm_calls || 0;
+              const llmBudget = json.llm_budget || 25;
+              comment += `\n**LLM Calls:** ${llmCalls}/${llmBudget}\n`;
+              comment += `**Exit Code:** ${json.exit_code || 'N/A'}\n`;
+            }
+            
+            comment += '\n---\n*Full reports available in workflow artifacts.*';
+            
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: comment
+            });
