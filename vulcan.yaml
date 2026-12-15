@@ -1,57 +1,13 @@
-# VULCAN Configuration for DWV Repository
-# Used for testing Vulcan's LLM gate on ambiguous findings
-
-trivy:
-  enabled: true
-  severity: [HIGH, CRITICAL]
-  skip_dirs: [".github", "graphify-out", "node_modules", ".venv", "venv", "__pycache__", ".git"]
-  output_format: json
-
-sonar:
-  enabled: true
-  # SonarCloud connection via environment variables:
-  # SONAR_TOKEN, SONAR_PROJECT_KEY, SONAR_ORGANIZATION
-  project_key: ${SONAR_PROJECT_KEY}
-  organization: ${SONAR_ORGANIZATION}
-
-joern:
-  enabled: true
-  cpg_timeout: 300
-  query_timeout: 120
-
-epss:
-  enabled: true
-  api_url: "https://api.first.org/data/v1/epss"
-  cache_ttl: 86400
+# VULCAN Configuration for DWV Repository - Minimal valid config
 
 llm:
-  enabled: true
   provider: openai
   model: "nvidia/nemotron-3-ultra-550b-a55b:free"
-  base_url: "https://openrouter.ai/api/v1"
-  api_key_env: "OPENAI_API_KEY"
   max_calls: 25
-  temperature: 0.1
-  timeout: 60
 
-scoring:
-  # Tier thresholds (CVSS-based)
-  p1_threshold: 9.0
-  p2_threshold: 7.0
-  p3_threshold: 4.0
-  # Weight factors
-  reachability_weight: 0.35
-  exploitability_weight: 0.30
-  impact_weight: 0.20
-  confidence_weight: 0.15
+trivy:
+  severity: [HIGH, CRITICAL]
 
-output:
-  formats: [json, md, html, sarif]
-  include_source_snippets: true
-  max_snippet_lines: 10
-
-# Scanner selection
-scanners:
-  - sca   # Trivy Software Composition Analysis
-  - sast  # SonarCloud Static Application Security Testing
-  # joern is automatically run for reachability/taint when enabled above
+sonar:
+  project_key: ${SONAR_PROJECT_KEY}
+  organization: ${SONAR_ORGANIZATION}
