@@ -49,6 +49,7 @@ jobs:
           # LLM Provider (for ambiguous findings)
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_BASE_URL: ${{ secrets.OPENAI_BASE_URL || 'https://openrouter.ai/api/v1' }}
           
           # EPSS API (optional, for exploit probability)
           # No auth needed for public EPSS API
@@ -68,6 +69,7 @@ jobs:
             -e SONAR_ORGANIZATION="${SONAR_ORGANIZATION}"
             -e ANTHROPIC_API_KEY="${ANTHROPIC_API_KEY}"
             -e OPENAI_API_KEY="${OPENAI_API_KEY}"
+            -e OPENAI_BASE_URL="${OPENAI_BASE_URL}"
             -e LLM_PROVIDER="${{ github.event.inputs.llm-provider || 'anthropic' }}"
             himesh723/vulcan:ddb1346
             scan /workspace
