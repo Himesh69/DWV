@@ -62,6 +62,7 @@ jobs:
           # Build docker run command with available secrets
           DOCKER_ARGS=(
             --rm
+            --user root
             -v "${{ github.workspace }}:/workspace:ro"
             -v "${{ github.workspace }}/vulcan-output:/workspace/vulcan-output"
             -e SONAR_TOKEN="${SONAR_TOKEN}"
