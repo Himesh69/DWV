@@ -32,7 +32,6 @@ sonar:
 # Language Configuration
 # =============================================================================
 language: "python"
-language_profile: "joern/profiles/python.yaml"
 
 # =============================================================================
 # Joern CPG Configuration
@@ -74,7 +73,6 @@ llm:
   rate_limit_rpd: 1000
   
   # API keys loaded from env
-  anthropic_api_key: null
   openai_api_key: null
   openai_base_url: "https://openrouter.ai/api/v1"
   openrouter_api_key: null
