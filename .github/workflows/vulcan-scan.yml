@@ -35,7 +35,7 @@ jobs:
         uses: docker/setup-buildx-action@v3
       - name: Pull VULCAN Docker image
         run: |
-          docker pull himesh723/vulcan:29fa7a3
+          docker pull himesh723/vulcan:41f0d4f
 
       - name: Run VULCAN Scan
         id: vulcan
