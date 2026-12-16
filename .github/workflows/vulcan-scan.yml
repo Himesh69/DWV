@@ -35,7 +35,7 @@ jobs:
         uses: docker/setup-buildx-action@v3
       - name: Pull VULCAN Docker image
         run: |
-          docker pull himesh723/vulcan:0e719c6
+          docker pull himesh723/vulcan:d8ef9d2
 
       - name: Run VULCAN Scan
         id: vulcan
@@ -70,7 +70,7 @@ jobs:
             -e OPENAI_BASE_URL="${OPENAI_BASE_URL}"
             -e OLLAMA_HOST="http://host.docker.internal:11434"
             -e VULCAN_LLM_PROVIDER="${{ github.event.inputs.llm-provider || 'openai' }}"
-            himesh723/vulcan:0e719c6
+            himesh723/vulcan:d8ef9d2
             scan
             --path /workspace
             --output /workspace/vulcan-output
