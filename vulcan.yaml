@@ -1,6 +1,113 @@
-# VULCAN Configuration for DWV Repository - Only llm section is valid
+# VULCAN Configuration for DWV Repository - Full Configuration
 
+# =============================================================================
+# Trivy SCA Scanner
+# =============================================================================
+trivy:
+  enabled: true
+  exclude_paths:
+    - "tests/"
+    - "node_modules/"
+    - ".git/"
+    - "venv/"
+    - "__pycache__/"
+    - "*.lock"
+  cache_dir: "/tmp/trivy-cache"
+  db_repository: "ghcr.io/aquasecurity/trivy-db:2"
+  severity: ["CRITICAL", "HIGH", "MEDIUM", "LOW"]
+  timeout: 300
+
+# =============================================================================
+# SonarCloud SAST Scanner
+# =============================================================================
+sonar:
+  enabled: true
+  host_url: "https://sonarcloud.io"
+  organization: "himesh69"
+  project_key: "Himesh69_DWV"
+  timeout: 600
+  polling_interval: 10
+
+# =============================================================================
+# Language Configuration
+# =============================================================================
+language: "python"
+language_profile: "joern/profiles/python.yaml"
+
+# =============================================================================
+# Joern CPG Configuration
+# =============================================================================
+joern:
+  memory_mb: 3072
+  timeout_seconds: 300
+  use_server_mode: false
+  java_opts: "-Xmx3g"
+
+# =============================================================================
+# EPSS Enrichment
+# =============================================================================
+epss:
+  enabled: true
+  api_url: "https://api.first.org/data/v1/epss"
+  batch_size: 100
+  cache_path: "/output/.cache/epss.json"
+  timeout_seconds: 30
+
+# =============================================================================
+# LLM Configuration (OpenRouter - 40 RPM free tier)
+# =============================================================================
 llm:
-  provider: openai
+  provider: "openai"
   model: "nvidia/nemotron-3-ultra-550b-a55b:free"
   max_calls: 25
+  temperature: 0.0
+  max_retries: 2
+  timeout_seconds: 60
+  concurrency: 2
+  prompt_version: "1.0"
+  ollama_host: "http://host.docker.internal:11434"
+  
+  # Batching and rate limiting for OpenRouter free tier (40 RPM)
+  batch_size: 5
+  rate_limit_rpm: 35
+  rate_limit_rpd: 1000
+  
+  # API keys loaded from env
+  anthropic_api_key: null
+  openai_api_key: null
+  openai_base_url: "https://openrouter.ai/api/v1"
+  openrouter_api_key: null
+
+# =============================================================================
+# Scoring Configuration
+# =============================================================================
+scoring:
+  weights:
+    severity: 0.35
+    epss: 0.20
+    reachability: 0.25
+    taint: 0.20
+  thresholds:
+    p1_min: 75
+    p2_min: 50
+    p3_min: 25
+
+# =============================================================================
+# Sanitizers & Rules
+# =============================================================================
+sanitizers_path: "rules/sanitizers.yaml"
+vuln_symbols_path: "rules/vuln_symbols.yaml"
+
+# =============================================================================
+# Output Configuration
+# =============================================================================
+output:
+  formats: ["json", "markdown", "html", "sarif"]
+  directory: "/output"
+  fail_on: "P1"
+
+# =============================================================================
+# General
+# =============================================================================
+verbose: false
+resume: false
