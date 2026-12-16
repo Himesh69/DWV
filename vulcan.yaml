@@ -41,7 +41,8 @@ joern:
   memory_mb: 3072
   timeout_seconds: 300
   use_server_mode: false
-  java_opts: "-Xmx3g"
+
+joern_java_opts: "-Xmx3g"
 
 # =============================================================================
 # EPSS Enrichment
