@@ -70,7 +70,7 @@ jobs:
             -e OPENAI_BASE_URL="${OPENAI_BASE_URL}"
             -e OLLAMA_HOST="http://host.docker.internal:11434"
             -e VULCAN_LLM_PROVIDER="${{ github.event.inputs.llm-provider || 'openai' }}"
-            himesh723/vulcan:29fa7a3
+            himesh723/vulcan:41f0d4f
             scan
             --path /workspace
             --output /workspace/vulcan-output
