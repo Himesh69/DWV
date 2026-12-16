@@ -8,11 +8,11 @@ on:
   workflow_dispatch:
     inputs:
       llm-provider:
-        description: 'LLM provider for ambiguous findings (anthropic, ollama, openai)'
+        description: 'LLM provider for ambiguous findings (openai, ollama)'
         required: false
-        default: 'anthropic'
+        default: 'openai'
         type: choice
-        options: [anthropic, ollama, openai]
+        options: [openai, ollama]
 
 permissions:
   contents: read
@@ -35,7 +35,7 @@ jobs:
         uses: docker/setup-buildx-action@v3
       - name: Pull VULCAN Docker image
         run: |
-          docker pull himesh723/vulcan:94172af
+          docker pull himesh723/vulcan:0e719c6
 
       - name: Run VULCAN Scan
         id: vulcan
@@ -46,7 +46,6 @@ jobs:
           SONAR_ORGANIZATION: ${{ secrets.SONAR_ORGANIZATION }}
           
           # LLM Provider (for ambiguous findings)
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENAI_BASE_URL: ${{ secrets.OPENAI_BASE_URL || 'https://openrouter.ai/api/v1' }}
           
@@ -64,12 +63,14 @@ jobs:
             --user root
             -v "${{ github.workspace }}:/workspace:ro"
             -v "${{ github.workspace }}/vulcan-output:/workspace/vulcan-output"
+            -e SONAR_TOKEN="${SONAR_TOKEN}"
             -e SONAR_PROJECT_KEY="${SONAR_PROJECT_KEY}"
             -e SONAR_ORGANIZATION="${SONAR_ORGANIZATION}"
             -e OPENAI_API_KEY="${OPENAI_API_KEY}"
             -e OPENAI_BASE_URL="${OPENAI_BASE_URL}"
-            -e LLM_PROVIDER="${{ github.event.inputs.llm-provider || 'openai' }}"
-            himesh723/vulcan:758dfbb
+            -e OLLAMA_HOST="http://host.docker.internal:11434"
+            -e VULCAN_LLM_PROVIDER="${{ github.event.inputs.llm-provider || 'openai' }}"
+            himesh723/vulcan:0e719c6
             scan
             --path /workspace
             --output /workspace/vulcan-output
@@ -77,8 +78,8 @@ jobs:
           )
           
           # Add LLM provider specific args
-          if [ "${{ github.event.inputs.llm-provider || 'anthropic' }}" = "ollama" ]; then
-            DOCKER_ARGS+=(--llm-provider ollama --ollama-host http://host.docker.internal:11434)
+          if [ "${{ github.event.inputs.llm-provider || 'openai' }}" = "ollama" ]; then
+            DOCKER_ARGS+=(--llm-provider ollama)
           fi
           
           docker run "${DOCKER_ARGS[@]}" || VULCAN_EXIT=$?
